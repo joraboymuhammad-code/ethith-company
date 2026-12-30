@@ -51,8 +51,12 @@ dialog{margin:auto;background:#14171D;color:#F8F9FA;border:1px solid #3A454B;bor
 .wl-count span{color:#D92648}
 .wl-prog{height:7px;background:#ffffff14;border-radius:99px;overflow:hidden;margin:8px 0 14px}
 .wl-prog i{display:block;height:100%;background:linear-gradient(90deg,#9D1E3B,#D92648);width:0%;transition:width .5s}
-.wl-search-wrap{display:flex;gap:8px;margin-bottom:12px}
-.wl-search-wrap input{flex:1;padding:10px 14px;background:#090B0E;border:1px solid #3A454B;border-radius:10px}
+.wl-search-wrap{position:relative;display:flex;align-items:center;margin-bottom:12px}
+.wl-search-ico{position:absolute;left:13px;width:16px;height:16px;color:#9CA3AF;pointer-events:none;transition:color .2s}
+.wl-search-wrap:focus-within .wl-search-ico{color:#D92648}
+.wl-search-wrap input{flex:1;padding:10px 14px 10px 38px;background:#090B0E;border:1px solid #3A454B;border-radius:10px;width:100%}
+.wl-ticket{margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid #D9264866;background:#9D1E3B22;font-size:13px;color:#F8F9FA}
+.wl-ticket strong{color:#ff8ea6}
 .wl-table-wrap{max-height:380px;overflow:auto;border:1px solid #ffffff17;border-radius:12px;background:#090B0Eaa}
 .wl-table{width:100%;border-collapse:collapse;font-size:13px}
 .wl-table th{position:sticky;top:0;background:#14171D;color:#9CA3AF;text-align:left;padding:10px 12px;font:600 11px 'JetBrains Mono',monospace;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #ffffff1c;z-index:1}
@@ -99,7 +103,8 @@ dialog{margin:auto;background:#14171D;color:#F8F9FA;border:1px solid #3A454B;bor
     </div>
     <div class="wl-prog"><i id="wlBar"></i></div>
     <div class="wl-search-wrap">
-      <input id="wlSearch" type="search" data-p="🔍 Ism yoki Gmail yozib o‘zingizni toping...|🔍 Search by name or Gmail...|🔍 Поиск по имени или Gmail..." placeholder="🔍 Ism yoki Gmail yozib o‘zingizni toping...">
+      <svg class="wl-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7.5"/><line x1="20" y1="20" x2="16.4" y2="16.4"/></svg>
+      <input id="wlSearch" type="search" data-p="Ism yoki Gmail yozib o‘zingizni toping...|Search by name or Gmail...|Поиск по имени или Gmail..." placeholder="Ism yoki Gmail yozib o‘zingizni toping...">
     </div>
     <div class="m" id="wlMatchInfo" style="margin-bottom:8px"></div>
     <div class="wl-table-wrap">
@@ -161,10 +166,51 @@ on('[data-d]',b=>{A('.dv').forEach((e,i)=>e.hidden=i!=b.dataset.d);press('[data-
 on('#loi',()=>$('#dlg').showModal());on('#x',()=>$('#dlg').close());
 on('#lf',(f,e)=>{e.preventDefault();f.querySelector('.ok').hidden=false;location.href='mailto:joraboymuhammad@gmail.com?subject=ETHITH%20LOI&body='+encodeURIComponent([...f.querySelectorAll('input')].map(i=>i.value).join('\n'))},'submit');
 
-// ===== LIVE SHARED 1-GMAIL WAITLIST ENGINE =====
+// ===== LIVE SHARED 1-USER / 1-GMAIL WAITLIST ENGINE =====
 const WL_URL='https://textdb.dev/api/data/ethith_ty_waitlist_v1_9f4c8e2a7b1d6035';
 const WL_LS='ethith_ty_waitlist_cache_v1';
+const WL_LOCK='ethith_ty_user_lock_v1';
 let wlData=[], wlHighlight='';
+
+const getCookie=name=>{const m=document.cookie.match(new RegExp('(?:^|; )'+name+'=([^;]*)'));return m?decodeURIComponent(m[1]):''};
+const setCookie=(name,val)=>{try{document.cookie=`${name}=${encodeURIComponent(val)}; Max-Age=31536000; Path=/; SameSite=Lax`}catch(_){}};
+const getDeviceFP=()=>{
+  const raw=[navigator.userAgent,screen.width+'x'+screen.height,Intl.DateTimeFormat().resolvedOptions().timeZone||'',navigator.language||'',navigator.hardwareConcurrency||0,navigator.platform||''].join('|');
+  let h=2166136261;
+  for(let i=0;i<raw.length;i++){h^=raw.charCodeAt(i);h=Math.imul(h,16777619)}
+  return 'fp_'+(h>>>0).toString(36);
+};
+const getMyLock=()=>{
+  try{const a=localStorage.getItem(WL_LOCK);if(a)return JSON.parse(a)}catch(_){}
+  try{const c=getCookie(WL_LOCK);if(c)return JSON.parse(c)}catch(_){}
+  return null;
+};
+const saveMyLock=(obj)=>{
+  const s=JSON.stringify(obj);
+  try{localStorage.setItem(WL_LOCK,s)}catch(_){}
+  setCookie(WL_LOCK,s);
+};
+const applyLockUI=()=>{
+  const lk=getMyLock();
+  if(!lk)return;
+  const idx=wlData.findIndex(r=>canonGmail(r.email)===canonGmail(lk.email));
+  if(idx===-1&&wlData.length>0){
+    // Lock entry was cleared on server (e.g. admin reset) -> allow re-registering
+    try{localStorage.removeItem(WL_LOCK)}catch(_){}
+    setCookie(WL_LOCK,'');
+    return;
+  }
+  const pos=idx!==-1?idx+1:(lk.pos||1);
+  const dt=idx!==-1?(wlData[idx].date||lk.date):lk.date;
+  wlHighlight=canonGmail(lk.email);
+  $('#wlName').disabled=true;$('#wlEmail').disabled=true;$('#wlMod').disabled=true;$('#wlBtn').disabled=true;
+  $('#wlName').value=lk.name||'';$('#wlEmail').value=lk.email||'';
+  showWlMsg(tMsg(
+    `✓ Siz allaqachon #${pos}-o‘rinda ro‘yxatdan o‘tgansiz (${lk.email}, ${dt}). Har bir foydalanuvchi faqat 1 ta Gmail bilan ro‘yxatdan o‘ta oladi.`,
+    `✓ You are already registered at #${pos} (${lk.email}, ${dt}). Strictly 1 Gmail per user.`,
+    `✓ Вы уже зарегистрированы под номером #${pos} (${lk.email}, ${dt}). Строго 1 Gmail на пользователя.`
+  ),'ok');
+};
 
 const esc=s=>String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const canonGmail=e=>{
@@ -240,6 +286,7 @@ const fetchWL=async()=>{
     try{const c=JSON.parse(localStorage.getItem(WL_LS)||'[]');if(Array.isArray(c))wlData=c}catch(__){}
   }
   renderWL();
+  applyLockUI();
 };
 
 const saveWL=async(arr)=>{
@@ -271,6 +318,22 @@ $('#f').addEventListener('submit',async(e)=>{
     return;
   }
   const key=canonGmail(rawEmail);
+  const myLock=getMyLock();
+  if(myLock){
+    const lIdx=wlData.findIndex(r=>canonGmail(r.email)===canonGmail(myLock.email));
+    if(lIdx!==-1||wlData.length===0){
+      const pos=lIdx!==-1?lIdx+1:(myLock.pos||1);
+      wlHighlight=canonGmail(myLock.email);
+      $('#wlSearch').value=myLock.email;
+      renderWL();
+      showWlMsg(tMsg(
+        `Siz allaqachon ${myLock.email} orqali #${pos}-o‘rinda ro‘yxatdan o‘tgansiz! Bitta foydalanuvchi faqat 1 ta Gmail’dan o‘ta oladi.`,
+        `You already registered with ${myLock.email} at #${pos}! Strictly 1 Gmail per user.`,
+        `Вы уже зарегистрированы с ${myLock.email} (#${pos})! Один пользователь — только один Gmail.`
+      ),'err');
+      return;
+    }
+  }
 
   btn.disabled=true;
   const prevTxt=btn.textContent;
@@ -278,6 +341,7 @@ $('#f').addEventListener('submit',async(e)=>{
 
   try{
     await fetchWL();
+    const fp=getDeviceFP();
     const existingIdx=wlData.findIndex(r=>canonGmail(r.email)===key);
     if(existingIdx!==-1){
       const ex=wlData[existingIdx];
@@ -291,17 +355,32 @@ $('#f').addEventListener('submit',async(e)=>{
       ),'err');
       return;
     }
+    const devIdx=wlData.findIndex(r=>r.fp&&r.fp===fp);
+    if(devIdx!==-1){
+      const ex=wlData[devIdx];
+      saveMyLock({name:ex.name,email:ex.email,date:ex.date,pos:devIdx+1});
+      wlHighlight=canonGmail(ex.email);
+      $('#wlSearch').value=ex.email;
+      renderWL();
+      applyLockUI();
+      showWlMsg(tMsg(
+        `Ushbu qurilmadan allaqachon ${ex.email} (#${devIdx+1}, ${ex.date}) ro‘yxatdan o‘tgan! Har bir foydalanuvchi faqat 1 ta Gmail bilan ro‘yxatdan o‘ta oladi.`,
+        `This device already registered as ${ex.email} (#${devIdx+1}, ${ex.date}). Strictly 1 Gmail per user!`,
+        `С этого устройства уже зарегистрирован ${ex.email} (#${devIdx+1}, ${ex.date}). Один пользователь — один Gmail!`
+      ),'err');
+      return;
+    }
 
     const now=Date.now();
-    const entry={name,email:rawEmail,mod,ts:now,date:fmtDate(now)};
+    const entry={name,email:rawEmail,mod,ts:now,date:fmtDate(now),fp};
     const next=[...wlData,entry];
     await saveWL(next);
     wlData=next;
     wlHighlight=key;
-    $('#wlName').value='';
-    $('#wlEmail').value='';
+    saveMyLock({name,email:rawEmail,date:entry.date,pos:wlData.length});
     $('#wlSearch').value='';
     renderWL();
+    applyLockUI();
     showWlMsg(tMsg(
       `✓ Tabriklaymiz, ${name}! Siz #${wlData.length}-o‘rinda (${entry.date}) Yopiq Beta navbatiga yozildingiz.`,
       `✓ Welcome, ${name}! You are registered at #${wlData.length} (${entry.date}).`,
@@ -310,7 +389,7 @@ $('#f').addEventListener('submit',async(e)=>{
   }catch(err){
     showWlMsg(tMsg('Server bilan ulanishda xato bo‘ldi, birozdan keyin qayta urinib ko‘ring.','Network error while saving — please try again.','Ошибка сети — попробуйте ещё раз.'),'err');
   }finally{
-    btn.disabled=false;
+    if(!getMyLock())btn.disabled=false;
     btn.textContent=prevTxt;
   }
 });
