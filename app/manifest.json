@@ -1,0 +1,27 @@
+{
+  "name": "ETHITH AI",
+  "short_name": "ETHITH AI",
+  "description": "ETHITH AI — Starter 1, Management 1, Protev 1, 4K Vision, 4K Motion, 48 kHz Audio Studio va jonli Suhbat rejimi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0B0E",
+  "theme_color": "#0A0B0E",
+  "lang": "uz",
+  "categories": ["productivity", "utilities", "entertainment"],
+  "icons": [
+    {
+      "src": "./ethith_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./ethith_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
